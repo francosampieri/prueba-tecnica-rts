@@ -2,7 +2,7 @@ import { EstadoCivil, Sexo } from "../../generated/prisma/enums"
 import { IsByteLength, IsDateString, IsEnum, IsNotEmpty, IsNumberString, IsString, Length, MinLength } from "class-validator"
 
 export class CreateUsuarioDto {
-    @IsDateString({strict: true})
+    @IsDateString( {strict: true})
     fechaNacimiento: string
 
     @IsNumberString({no_symbols: true})

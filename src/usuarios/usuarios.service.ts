@@ -60,6 +60,18 @@ export class UsuariosService {
     } 
   }
 
+  async findByDniForAuth(dni: string) {
+      return await this.prisma.usuario.findUnique({  //no orThrow para lanzar excepcion en register
+        where: {
+          disponible: true,
+          dni: dni
+        },
+        omit: {
+          passwordHash: false
+        }
+      })
+  }
+
   async updateDisponibleById(id: number, dto: UpdateUsuarioDto) {
     if (dto.fechaNacimiento && new Date(dto.fechaNacimiento) > new Date()) {
       throw new BadRequestException("La fecha de nacimiento no puede ser futura")

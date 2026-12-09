@@ -20,11 +20,11 @@ export class PrismaService
         } });
     }
 
-    async onModuleInit() {  //hook de inicio de app
+    async onModuleInit() {  
         await this.$connect();
     }
 
-    async onModuleDestroy() {  //hook de cierre de app
+    async onModuleDestroy() {
         await this.$disconnect();
     }
 }
