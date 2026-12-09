@@ -1,8 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -11,4 +6,73 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+model Usuario {
+  id Int @id @default(autoincrement())
+  disponible Boolean @default(true)
+  fechaNacimiento DateTime @map("fecha_nacimiento")
+  dni String @unique
+  nombreCompleto String @map("nombre_completo") 
+  sexo Sexo 
+  passwordHash String @map("password_hash")
+  estadoCivil EstadoCivil @map("estado_civil")
+  facturas Factura[]
+
+  @@map("usuarios")
+}
+
+model Factura {
+  id Int @id @default(autoincrement())
+  disponible Boolean @default(true)
+  fecha DateTime @default(now())
+  total Float @db.DoublePrecision
+  nombreFantasia String @map("nombre_fantasia")
+  fechaFundacion DateTime @map("fecha_fundacion")
+  idUsuario Int @map("id_usuario")
+  usuario Usuario @relation(fields: [idUsuario], references: [id])
+  detallesFactura DetalleFactura[]
+
+  @@map("facturas")
+}
+
+model Producto {
+  id Int @id @default(autoincrement())
+  disponible Boolean @default(true)
+  nombre String
+  precioUnitario Float @db.DoublePrecision @map("precio_unitario")
+  descripcion String? 
+  stock Int @default(0)
+  detallesFactura DetalleFactura[]
+
+  @@map("productos")
+}
+
+model DetalleFactura {
+  id Int @id @default(autoincrement())
+  disponible Boolean @default(true)
+  subtotal Float @db.DoublePrecision
+  precioUnitario Float @db.DoublePrecision @map("precio_unitario")
+  cantidad Int 
+  idProducto Int @map("id_producto")
+  idFactura Int @map("id_factura")
+  producto Producto @relation(fields: [idProducto], references: [id])
+  factura Factura @relation(fields: [idFactura], references: [id])
+
+  @@map("detalles_factura")
+  @@unique([idProducto, idFactura])
+}
+
+enum Sexo {
+  MASCULINO
+  FEMENINO
+  NO_BINARIO
+}
+
+enum EstadoCivil {
+  SOLTERO
+  CASADO
+  DIVORCIADO
+  VIUDO
+  UNION_CONVIVENCIAL
 }
