@@ -13,7 +13,11 @@ export class PrismaService
             connectionString: process.env.DATABASE_URL!
         });
 
-        super({ adapter });
+        super({ adapter, omit: {
+            usuario: {
+                passwordHash: true
+            }
+        } });
     }
 
     async onModuleInit() {  //hook de inicio de app

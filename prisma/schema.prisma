@@ -26,7 +26,7 @@ model Factura {
   id Int @id @default(autoincrement())
   disponible Boolean @default(true)
   fecha DateTime @default(now())
-  total Float @db.DoublePrecision
+  total Float @db.DoublePrecision @default(0)
   nombreFantasia String @map("nombre_fantasia")
   fechaFundacion DateTime @map("fecha_fundacion")
   idUsuario Int @map("id_usuario")
