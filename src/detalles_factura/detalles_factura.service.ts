@@ -1,26 +1,257 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateDetallesFacturaDto } from './dto/create-detalles_factura.dto';
-import { UpdateDetallesFacturaDto } from './dto/update-detalles_factura.dto';
+import { PrismaService } from '../prisma/prisma.service';
+import { Prisma, Producto } from '../generated/prisma/client';
 
 @Injectable()
 export class DetallesFacturaService {
-  create(createDetallesFacturaDto: CreateDetallesFacturaDto) {
-    return 'This action adds a new detallesFactura';
+  constructor(private readonly prisma: PrismaService) {}
+
+  async create(dto: CreateDetallesFacturaDto) {
+    return await this.prisma.$transaction(async (tx) => {
+      
+      //restar stock si es posible
+      let productoActualizado
+      try {
+        productoActualizado = await tx.producto.update({
+          where: {
+            disponible: true,
+            id: dto.idProducto,
+            stock: {
+              gte: dto.cantidad
+            }
+          },
+          data: {
+            stock: {
+              decrement: dto.cantidad
+            }
+          }
+        })
+      } catch(error) {
+        if(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+          throw new ConflictException("Producto no encontrado o con stock insuficiente")
+        }
+        throw error
+      }
+
+      //crear detalle factura
+      let detalleFacturaCreado
+      const precioUnitario = productoActualizado.precioUnitario
+      const subtotal = precioUnitario * dto.cantidad
+      try {
+        detalleFacturaCreado = await tx.detalleFactura.create({
+          data: {
+            cantidad: dto.cantidad,
+            precioUnitario: precioUnitario,
+            subtotal: subtotal,
+            producto: {
+              connect: {
+                id: dto.idProducto
+              }
+            },
+            factura: {
+              connect: {
+                id: dto.idFactura,
+                disponible: true
+              }
+            }
+          }
+        })
+      } catch(error) {
+        if(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+          throw new NotFoundException("Factura no existente")
+        }
+        throw error
+      }
+
+      //aumentar total de factura
+      await tx.factura.update({
+        where: {
+          id: dto.idFactura
+        }, 
+        data: {
+          total: {
+            increment: subtotal
+          }
+        }
+      })
+
+      return detalleFacturaCreado
+    })
   }
 
-  findAll() {
-    return `This action returns all detallesFactura`;
+  async findDisponibles() {
+    return await this.prisma.detalleFactura.findMany({
+      where: {
+        disponible: true
+      }
+    })
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} detallesFactura`;
+  async findDisponibleById(id: number) {
+    try {
+      return await this.prisma.detalleFactura.findUniqueOrThrow({
+        where: {
+          disponible: true,
+          id: id
+        }
+      })
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+          throw new NotFoundException("DetalleFactura no encontrado");
+      }
+      throw error
+    } 
   }
 
-  update(id: number, updateDetallesFacturaDto: UpdateDetallesFacturaDto) {
-    return `This action updates a #${id} detallesFactura`;
+  async removeById(id: number) {
+    return await this.prisma.$transaction(async (tx) => {   
+      //eliminar detalle
+      let detalleActualizado
+      try {
+        detalleActualizado = await tx.detalleFactura.update({
+          where: {
+            disponible: true,
+            id: id
+          },
+          data: {
+            disponible: false
+          }
+        })
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+            throw new NotFoundException("Detalle Factura no encontrado");
+        }
+        throw error
+      }
+
+      //restar Total
+      try {
+        await tx.factura.update({
+          where: {
+            disponible: true,
+            id: detalleActualizado.idFactura
+          }, 
+          data: {
+            total: {
+              decrement: detalleActualizado.subtotal
+            }
+          }
+        })
+      } catch(error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+            throw new NotFoundException("Factura no disponible");
+        }
+        throw error
+      }
+
+      //sumar stock
+      try {
+          await tx.producto.update({
+          where: {
+            disponible: true,
+            id: detalleActualizado.idProducto
+          }, 
+          data: {
+            stock: {
+              increment: detalleActualizado.cantidad
+            }
+          }
+        })
+      } catch(error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+            throw new NotFoundException("Producto no disponible");
+        }
+        throw error
+      }
+
+      return detalleActualizado
+    })
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} detallesFactura`;
+  async restoreById(id: number) {
+    return await this.prisma.$transaction(async (tx) => { 
+      
+      //encontrar detalle pedido para conseguir subtotal, cantidad y producto
+      let detalleEncontrado
+      try {
+        detalleEncontrado = await tx.detalleFactura.findUniqueOrThrow({
+          where: {
+            disponible: false,
+            id: id,
+            },
+          include: {
+            producto: true
+          }
+        })
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+            throw new NotFoundException("Detalle Factura eliminado no encontrado");
+        }
+        throw error
+      }
+
+      //restar stock si es posible
+      const producto = detalleEncontrado.producto
+      try {
+        await tx.producto.update({
+          where: {
+            id: producto.id,
+            stock: {
+              gte: detalleEncontrado.cantidad
+            }
+          },
+          data: {
+            stock: {
+              decrement: detalleEncontrado.cantidad
+            }
+          }
+        })
+      } catch(error) {
+        if(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+          throw new NotFoundException("Producto no encontrado o con stock insuficiente")
+        }
+        throw error
+      }
+
+      //activar detalle
+      try {
+        detalleEncontrado = await tx.detalleFactura.update({
+          where: {
+            disponible: false,
+            id: id
+          },
+          data: {
+            disponible: true
+          }
+        })
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+            throw new ConflictException("Stock Insuficiente o Detalle Pedido no encontrado");
+        }
+        throw error
+      } 
+
+      //sumar Total
+      try {
+        await tx.factura.update({
+          where: {
+            id: detalleEncontrado.idFactura
+          }, 
+          data: {
+            total: {
+              increment: detalleEncontrado.subtotal
+            }
+          }
+        })
+      } catch(error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+            throw new NotFoundException("Factura no encontrada");
+        }
+        throw error
+      }
+
+      return detalleEncontrado
+    })
   }
 }

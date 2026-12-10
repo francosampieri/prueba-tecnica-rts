@@ -5,7 +5,8 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  controllers: [FacturasController, PrismaModule, AuthModule],
+  imports: [PrismaModule, AuthModule],
+  controllers: [FacturasController],
   providers: [FacturasService],
 })
 export class FacturasModule {}

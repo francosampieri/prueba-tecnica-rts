@@ -1,34 +1,35 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, ParseIntPipe, UseGuards } from '@nestjs/common';
 import { DetallesFacturaService } from './detalles_factura.service';
 import { CreateDetallesFacturaDto } from './dto/create-detalles_factura.dto';
-import { UpdateDetallesFacturaDto } from './dto/update-detalles_factura.dto';
+import { AuthGuard } from '../auth/auth.guard';
 
 @Controller('detalles-factura')
+@UseGuards(AuthGuard)
 export class DetallesFacturaController {
   constructor(private readonly detallesFacturaService: DetallesFacturaService) {}
 
   @Post()
-  create(@Body() createDetallesFacturaDto: CreateDetallesFacturaDto) {
-    return this.detallesFacturaService.create(createDetallesFacturaDto);
+  async create(@Body() createDetallesFacturaDto: CreateDetallesFacturaDto) {
+    return await this.detallesFacturaService.create(createDetallesFacturaDto);
   }
 
   @Get()
-  findAll() {
-    return this.detallesFacturaService.findAll();
+  async findDisponibles() {
+    return await this.detallesFacturaService.findDisponibles();
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.detallesFacturaService.findOne(+id);
-  }
-
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateDetallesFacturaDto: UpdateDetallesFacturaDto) {
-    return this.detallesFacturaService.update(+id, updateDetallesFacturaDto);
+  async findDisponibleById(@Param('id', ParseIntPipe) id: number) {
+    return await this.detallesFacturaService.findDisponibleById(id);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.detallesFacturaService.remove(+id);
+  async removeById(@Param('id', ParseIntPipe) id: number) {
+    return await this.detallesFacturaService.removeById(id);
+  }
+
+  @Patch(":id/restore") 
+  async restoreById(@Param("id", ParseIntPipe) id: number) {
+    return await this.detallesFacturaService.restoreById(id)
   }
 }

@@ -31,6 +31,7 @@ export class FacturasService {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
         throw new ConflictException("Usuario no disponible")
       }
+      throw error
     }
     
 
@@ -91,7 +92,7 @@ export class FacturasService {
 
   async restoreById(id: number) {
     try {
-      return await this.prisma.usuario.update({
+      return await this.prisma.factura.update({
         where: {
           disponible: false,
           id: id
